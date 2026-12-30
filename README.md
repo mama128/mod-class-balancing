@@ -28,7 +28,7 @@ It also ships with an **optional (but strongly recommended) lightweight Lua clie
 ## ✨ Key Features
 
 * **Automatic Per-Class `.ini` Exporter (`.cb export`):** Generates \~72 neatly organized, commented `.ini` files across all 10 classes (`base_spells.ini`, 3 `<spec>_talents.ini`, `glyphs.ini`, `enchants_and_buffs.ini`, `pets_and_summons.ini`, plus Hunter Ferocity/Tenacity/Cunning pet talent trees) with automatic `[Main-Hand]`, `[Off-Hand]`, `[Ranged]`, and `[Passive]` context tags.
-* **Math-Based Live Editing (`+`, `-`, `*`, `/`):** Uncomment any `[SpellID]` and its fields, apply relative math (e.g., `*1.25`, `-1500`, `+10`), and run `.cb reload` in-game — no server restart required.
+* **Math-Based Live Editing (`+`, `-`, `*`, `/`):** Remove the leading `#` on any `[SpellID]` and its fields, apply relative math (e.g., `*1.25`, `-1500`, `+10`), and run `.cb reload` in-game — no server restart required.
 * **RAM-Patched `SpellInfo`, `SpellProcEntry` & `SpellBonusEntry`:** Modifies BasePoints, DoT/HoT tick intervals (`Amplitude`), Cooldowns, Category Cooldowns, Mana/Resource costs, Max Stacks, Proc Chances, Procs Per Minute (`ProcsPerMinute`), Internal Cooldowns (`ProcCooldown` in ms), and Spell Power / Attack Power coefficients.
 * **Player/Bot/Pet-Only Combat Hooks:** Supports `DirectDamageMod`, `DotDamageMod`, `DamageMod`, `HealMod`, `Duration` (ms), and `ExtraCasts` (up to `+20` free extra casts/hits with anti-recursion protection) — even on spells driven by hardcoded C++ scripts.
 * **Live In-Game Spell Inspector (`.cb inspect <SpellID>`):** Displays live vs. original values for `SpellInfo`, `SpellProcEntry` (Chance, PPM, ICD), `spell_bonus_data` coefficients, active `PlayersOnly` hooks, and `NPC Guard` ratios.
@@ -66,13 +66,31 @@ It also ships with an **optional (but strongly recommended) lightweight Lua clie
 
 <details> <summary><strong>2. Editing Syntax & Complete Reference of Supported Keys</strong></summary>
 
-Everything in the exported `.ini` files is commented out with `#` by default so nothing changes until you explicitly enable it.
+By default, **every line in the exported `.ini` files starts with `#` (disabled/commented out)** so nothing is modified until you explicitly activate it.
 
-To modify a spell:
+To activate a modification:
 
-1. **Uncomment the `[SpellID]` header** (mandatory — if `[SpellID]` stays commented, its lines are ignored).
-2. **Uncomment only the keys you want to change** and set a math expression using `+`, `-`, `*`, or `/`.
-3. Save the file and run **`.cb reload`** (or `.reload config`) in-game.
+1. **Remove the `#` at the beginning of the `[SpellID]` line** *(mandatory — if `# [SpellID]` still has a `#`, the entire block is ignored!)*.
+2. **Remove the `#` at the beginning of each key you want to change**, then set a math expression using `+`, `-`, `*`, or `/` *(you can leave the `#` description comments on the right side — they are ignored)*.
+3. **Save the file** and run **`.cb reload`** (or `.reload config`) in-game. *(To revert a change later, simply put `#` back in front of the line or `[SpellID]` and run `.cb reload`.)*
+
+#### Visual Before / After Example
+
+**❌ Before (Inactive — everything starts with `#`):**
+
+```ini
+# [49233]
+# Effect0.BasePoints = *1.0    # Direct School Damage (Base: 499)
+# CategoryCooldown   = +0      # CategoryRecoveryTime in ms (Base: 6000 ms)
+```
+
+**✅ After (Active — leading `#` removed on `[49233]` and the 2 edited lines):**
+
+```ini
+[49233]
+Effect0.BasePoints = *1.25   # Direct School Damage (Base: 499 -> 624)
+CategoryCooldown   = -1500   # CategoryRecoveryTime in ms (Base: 6000 ms -> 4500 ms)
+```
 
 #### Supported Keys
 
@@ -252,7 +270,7 @@ Flame Shock (Rank 9)
 2. Re-run **CMake** and compile `worldserver`.
 3. Copy `conf/mod_class_balancing.conf.dist` into your server's `configs/modules/` directory and rename it to `mod_class_balancing.conf`.
 4. Start `worldserver` and run `.cb export` in-game (or from the server console) to generate all `.ini` files.
-5. Edit any `.ini` file inside `configs/modules/class_balancing/`, uncomment `[SpellID]` + desired fields, and run `.cb reload`.
+5. Edit any `.ini` file inside `configs/modules/class_balancing/`, remove `#` on `[SpellID]` + desired fields, and run `.cb reload`.
 
 ### 2. Client Addon Installation (Strongly Recommended)
 
