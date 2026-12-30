@@ -12,10 +12,19 @@
 ClassBalancing.Enable = 1
 
 #    ClassBalancing.ConfigDir
-#        Description: Directory containing class/spec .ini files (scanned recursively).
+#        Description: Directory containing class/spec, items/ and profiles/ .ini files.
 #        Default:     "configs/modules/class_balancing"
 
 ClassBalancing.ConfigDir = "configs/modules/class_balancing"
+
+#    ClassBalancing.ActiveProfile
+#        Description: Optional profile name (a .ini file or subfolder inside <ConfigDir>/profiles/)
+#                     loaded automatically on startup and '.reload config'.
+#                     Leave empty ("") to disable profiles by default, or switch live in-game
+#                     using '.cb profile <name|off|list>'.
+#        Default:     ""
+
+ClassBalancing.ActiveProfile = ""
 
 #    ClassBalancing.ProtectNPCs
 #        Description: Automatically counter-scales RAM-patched BasePoints when cast by NPCs

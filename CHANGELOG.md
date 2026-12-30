@@ -6,6 +6,9 @@ All notable changes to **`mod-class-balancing`** will be documented in this file
 
 ### Added
 
+* **Switchable Balancing Profiles (`.cb profile [name|off|list]` & `ClassBalancing.ActiveProfile`):**
+  * Store custom balancing presets (single `.ini` files or multi-file folders) inside `<ConfigDir>/profiles/` while keeping exported class/item files untouched as a read-only catalogue.
+  * Switch profiles live in-game with `.cb profile <name>` (or disable with `.cb profile off`) with instant `ClassBalancingTooltip` synchronization and zero risk of losing custom edits on `.cb export force`.
 * **Automatic Item `.ini` Export (`items/` subfolder):**
   * `items/item_sets.ini` — Tier, dungeon, and PvP set bonuses from `ItemSet.dbc` with `(2pc)` / `(4pc)` tags.
   * `items/trinkets.ini` — Equip procs, On-Use effects, and Chance-on-Hit spells from trinkets.
@@ -16,7 +19,7 @@ All notable changes to **`mod-class-balancing`** will be documented in this file
 ### Changed
 
 * **Uncapped `ProcChance`:** Removed the `100%` clamp in `ClassBalancingMgr::ApplyOperation` so `ProcChance` can exceed `100%` (e.g., to compensate for *Chain Lightning* / *Lightning Overload* divisor penalties), and updated `InspectSpell` to display modified values above `100%`.
-* **Documentation & Spell Discovery Guide:** Added exact *Lightning Overload* triggered Spell IDs (`[45284]` and `[45297]`), clarified that proc versions of base spells live in `enchants_and_buffs.ini`, and documented how to identify proc Spell IDs via the Combat Log + **idTip** / **Wowhead**.
+* **Documentation & Spell Discovery Guide:** Added the Catalogue + `profiles/` workflow, exact *Lightning Overload* triggered Spell IDs (`[45284]` and `[45297]`), clarified that proc versions of base spells live in `enchants_and_buffs.ini`, documented how to find proc Spell IDs via the Combat Log + **idTip** / **Wowhead**, and noted the 3.3.5a client limitation for Off-GCD spells.
 * **Repository Addon Path:** Standardized the bundled client addon folder to `addons/ClassBalancingTooltip/`.
 
 ### Fixed

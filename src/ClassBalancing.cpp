@@ -361,13 +361,23 @@ int64 ClassBalancingMgr::GetSpellProcCooldownMs(SpellProcEntry const* entry)
     return ExtractProcCooldownMs(entry->Cooldown);
 }
 
-void ClassBalancingMgr::LoadConfig()
+void ClassBalancingMgr::LoadConfig(bool reloadFromConf)
 {
-    _enabled = sConfigMgr->GetOption<bool>("ClassBalancing.Enable", true);
-    _configDir = sConfigMgr->GetOption<std::string>("ClassBalancing.ConfigDir", "configs/modules/class_balancing");
-    _protectNPCs = sConfigMgr->GetOption<bool>("ClassBalancing.ProtectNPCs", true);
-    _forcePlayersOnly = sConfigMgr->GetOption<bool>("ClassBalancing.ForcePlayersOnly", false);
-    _debugLog = sConfigMgr->GetOption<bool>("ClassBalancing.DebugLog", false);
+    if (reloadFromConf)
+    {
+        _enabled = sConfigMgr->GetOption<bool>("ClassBalancing.Enable", true);
+        _configDir = sConfigMgr->GetOption<std::string>("ClassBalancing.ConfigDir", "configs/modules/class_balancing");
+        _protectNPCs = sConfigMgr->GetOption<bool>("ClassBalancing.ProtectNPCs", true);
+        _forcePlayersOnly = sConfigMgr->GetOption<bool>("ClassBalancing.ForcePlayersOnly", false);
+        _debugLog = sConfigMgr->GetOption<bool>("ClassBalancing.DebugLog", false);
+
+        std::string confProfile = Trim(sConfigMgr->GetOption<std::string>("ClassBalancing.ActiveProfile", ""));
+        std::string lowerProfile = ToLower(confProfile);
+        if (lowerProfile == "none" || lowerProfile == "off")
+            _activeProfile.clear();
+        else
+            _activeProfile = confProfile;
+    }
 
     // Always restore original 3.3.5a values and clear hooks first
     RestoreAll();
@@ -384,8 +394,69 @@ void ClassBalancingMgr::LoadConfig()
     RebuildAddonTooltipCache();
     BroadcastAddonSync();
 
-    LOG_INFO("module", ">> [ClassBalancing] Loaded {} modifications ({} RAM-patched spells, {} RAM-patched procs, {} RAM-patched bonus entries, {} PlayersOnly rules, {} NPC-guarded spells) from '{}'.",
-        _patchedFieldsCount, _originals.size(), _originalProcs.size(), _originalBonuses.size(), _playerOnlyRules.size(), _npcCompensations.size(), _configDir);
+    LOG_INFO("module", ">> [ClassBalancing] Loaded {} modifications ({} RAM-patched spells, {} RAM-patched procs, {} RAM-patched bonus entries, {} PlayersOnly rules, {} NPC-guarded spells, active profile: '{}') from '{}'.",
+        _patchedFieldsCount, _originals.size(), _originalProcs.size(), _originalBonuses.size(), _playerOnlyRules.size(), _npcCompensations.size(),
+        _activeProfile.empty() ? "none" : _activeProfile, _configDir);
+}
+
+std::vector<std::string> ClassBalancingMgr::GetAvailableProfiles() const
+{
+    std::set<std::string> found;
+    fs::path profilesDir = fs::path(_configDir) / "profiles";
+
+    if (fs::exists(profilesDir) && fs::is_directory(profilesDir))
+    {
+        for (auto const& entry : fs::directory_iterator(profilesDir))
+        {
+            if (entry.is_regular_file() && entry.path().extension() == ".ini")
+                found.insert(entry.path().stem().string());
+            else if (entry.is_directory())
+                found.insert(entry.path().filename().string());
+        }
+    }
+
+    return std::vector<std::string>(found.begin(), found.end());
+}
+
+bool ClassBalancingMgr::SetActiveProfile(std::string const& profileName, std::string& outMessage)
+{
+    std::string trimmed = Trim(profileName);
+    std::string lower = ToLower(trimmed);
+
+    if (trimmed.empty() || lower == "off" || lower == "none")
+    {
+        _activeProfile.clear();
+        LoadConfig(false);
+        outMessage = "[ClassBalancing] Active profile cleared (none). Reloaded base .ini files.";
+        return true;
+    }
+
+    // Prevent path traversal
+    if (trimmed.find("..") != std::string::npos ||
+        trimmed.find('/') != std::string::npos ||
+        trimmed.find('\\') != std::string::npos)
+    {
+        outMessage = "[ClassBalancing] Invalid profile name.";
+        return false;
+    }
+
+    fs::path profilesDir = fs::path(_configDir) / "profiles";
+    fs::path profileFile = profilesDir / (trimmed + ".ini");
+    fs::path profileFolder = profilesDir / trimmed;
+
+    bool existsAsFile = fs::exists(profileFile) && fs::is_regular_file(profileFile);
+    bool existsAsFolder = fs::exists(profileFolder) && fs::is_directory(profileFolder);
+
+    if (!existsAsFile && !existsAsFolder)
+    {
+        outMessage = "[ClassBalancing] Profile '" + trimmed + "' not found in '" + profilesDir.string() + "'.";
+        return false;
+    }
+
+    _activeProfile = trimmed;
+    LoadConfig(false);
+    outMessage = "[ClassBalancing] Switched active profile to '" + _activeProfile + "' and reloaded (" + std::to_string(_patchedFieldsCount) + " modifications active).";
+    return true;
 }
 
 void ClassBalancingMgr::BackupSpell(SpellInfo const* spellInfo)
@@ -470,16 +541,52 @@ void ClassBalancingMgr::RestoreAll()
 
 void ClassBalancingMgr::ApplyAllFromDirectory(std::string const& rootDir)
 {
-    if (!fs::exists(rootDir) || !fs::is_directory(rootDir))
+    fs::path rootPath(rootDir);
+    if (!fs::exists(rootPath) || !fs::is_directory(rootPath))
     {
         LOG_WARN("module", ">> [ClassBalancing] Config directory '{}' not found. Use '.cb export' to generate it.", rootDir);
         return;
     }
 
-    for (auto const& entry : fs::recursive_directory_iterator(rootDir))
+    // 1. Load all regular .ini files outside the profiles/ subfolder
+    for (auto const& entry : fs::recursive_directory_iterator(rootPath))
     {
-        if (entry.is_regular_file() && entry.path().extension() == ".ini")
-            ParseIniFile(entry.path().string());
+        if (!entry.is_regular_file() || entry.path().extension() != ".ini")
+            continue;
+
+        fs::path relPath = fs::relative(entry.path(), rootPath);
+        if (!relPath.empty() && ToLower(relPath.begin()->string()) == "profiles")
+            continue;
+
+        ParseIniFile(entry.path().string());
+    }
+
+    // 2. Load only the active profile from profiles/ (if any)
+    if (!_activeProfile.empty())
+    {
+        fs::path profilesDir = rootPath / "profiles";
+        fs::path profileFile = profilesDir / (_activeProfile + ".ini");
+        fs::path profileFolder = profilesDir / _activeProfile;
+
+        bool loadedAny = false;
+        if (fs::exists(profileFile) && fs::is_regular_file(profileFile))
+        {
+            ParseIniFile(profileFile.string());
+            loadedAny = true;
+        }
+
+        if (fs::exists(profileFolder) && fs::is_directory(profileFolder))
+        {
+            for (auto const& entry : fs::recursive_directory_iterator(profileFolder))
+            {
+                if (entry.is_regular_file() && entry.path().extension() == ".ini")
+                    ParseIniFile(entry.path().string());
+            }
+            loadedAny = true;
+        }
+
+        if (!loadedAny)
+            LOG_WARN("module", ">> [ClassBalancing] Configured ActiveProfile '{}' was not found in '{}'.", _activeProfile, profilesDir.string());
     }
 }
 
@@ -1064,7 +1171,8 @@ std::vector<std::string> ClassBalancingMgr::InspectSpell(uint32 spellId) const
 
     lines.push_back("============================================================");
     lines.push_back("[ClassBalancing] Inspect [" + std::to_string(spellId) + "] " + name + rank +
-                    " | Module: " + (_enabled ? "ON" : "OFF"));
+                    " | Module: " + (_enabled ? "ON" : "OFF") +
+                    " | Profile: " + (_activeProfile.empty() ? "none" : _activeProfile));
     lines.push_back("------------------------------------------------------------");
 
     for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
@@ -1534,13 +1642,13 @@ public:
 
     void OnStartup() override
     {
-        sClassBalancingMgr->LoadConfig();
+        sClassBalancingMgr->LoadConfig(true);
     }
 
     void OnAfterConfigLoad(bool reload) override
     {
         if (reload)
-            sClassBalancingMgr->LoadConfig();
+            sClassBalancingMgr->LoadConfig(true);
     }
 };
 

@@ -64,11 +64,16 @@ public:
     static SpellProcEntry const* GetSpellProcEntrySafe(SpellInfo const* spellInfo);
     static int64 GetSpellProcCooldownMs(SpellProcEntry const* entry);
 
-    void LoadConfig();
+    void LoadConfig(bool reloadFromConf = true);
     void RestoreAll();
     void ApplyAllFromDirectory(std::string const& rootDir);
     uint32 ExportAllConfigs(bool force);
     std::vector<std::string> InspectSpell(uint32 spellId) const;
+
+    // Profile Management (configs/modules/class_balancing/profiles/)
+    std::vector<std::string> GetAvailableProfiles() const;
+    std::string const& GetActiveProfile() const { return _activeProfile; }
+    bool SetActiveProfile(std::string const& profileName, std::string& outMessage);
 
     // Addon Tooltip Sync (CHAT_MSG_ADDON)
     void RegisterAddonSubscriber(Player* player);
@@ -106,6 +111,7 @@ private:
     bool _forcePlayersOnly = false;
     bool _debugLog = false;
     std::string _configDir;
+    std::string _activeProfile;
     uint32 _patchedFieldsCount = 0;
 
     std::unordered_map<uint32, OriginalSpellData> _originals;

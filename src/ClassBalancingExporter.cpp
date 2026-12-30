@@ -1073,6 +1073,9 @@ uint32 ClassBalancingMgr::ExportAllConfigs(bool force)
             ++filesCreated;
     }
 
+    // 5. Ensure the empty profiles/ directory exists for user-created balancing profiles
+    fs::create_directories(root / "profiles");
+
     LOG_INFO("module", ">> [ClassBalancing] Exported {} .ini files into '{}'.", filesCreated, fs::absolute(root).string());
     return filesCreated;
 }

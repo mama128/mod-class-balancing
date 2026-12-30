@@ -20,6 +20,7 @@ public:
             { "export",  HandleExportCommand,  SEC_ADMINISTRATOR, Console::Yes },
             { "reload",  HandleReloadCommand,  SEC_ADMINISTRATOR, Console::Yes },
             { "inspect", HandleInspectCommand, SEC_ADMINISTRATOR, Console::Yes },
+            { "profile", HandleProfileCommand, SEC_ADMINISTRATOR, Console::Yes },
             { "sync",    HandleSyncCommand,    SEC_PLAYER,        Console::No  }
         };
 
@@ -46,8 +47,9 @@ public:
 
     static bool HandleReloadCommand(ChatHandler* handler)
     {
-        sClassBalancingMgr->LoadConfig();
-        handler->PSendSysMessage("[ClassBalancing] Reloaded all .ini spell modifications from disk.");
+        sClassBalancingMgr->LoadConfig(false);
+        handler->PSendSysMessage("[ClassBalancing] Reloaded all .ini spell modifications from disk (active profile: '{}').",
+            sClassBalancingMgr->GetActiveProfile().empty() ? "none" : sClassBalancingMgr->GetActiveProfile());
         return true;
     }
 
@@ -57,6 +59,42 @@ public:
         for (std::string const& line : lines)
             handler->SendSysMessage(line.c_str());
 
+        return true;
+    }
+
+    static bool HandleProfileCommand(ChatHandler* handler, Optional<std::string> profileArg)
+    {
+        if (!profileArg.has_value() || *profileArg == "list")
+        {
+            std::string const& active = sClassBalancingMgr->GetActiveProfile();
+            handler->PSendSysMessage("[ClassBalancing] Active profile: {}", active.empty() ? "none" : active);
+
+            std::vector<std::string> profiles = sClassBalancingMgr->GetAvailableProfiles();
+            if (profiles.empty())
+            {
+                handler->SendSysMessage("[ClassBalancing] No profiles found. Place .ini files or folders inside '<ConfigDir>/profiles/'.");
+            }
+            else
+            {
+                std::string listStr;
+                for (size_t i = 0; i < profiles.size(); ++i)
+                {
+                    if (i > 0)
+                        listStr += ", ";
+                    listStr += profiles[i];
+                    if (profiles[i] == active)
+                        listStr += " (active)";
+                }
+                handler->PSendSysMessage("[ClassBalancing] Available profiles: {}", listStr);
+            }
+
+            handler->SendSysMessage("[ClassBalancing] Usage: .cb profile <name|off|list>");
+            return true;
+        }
+
+        std::string msg;
+        sClassBalancingMgr->SetActiveProfile(*profileArg, msg);
+        handler->SendSysMessage(msg.c_str());
         return true;
     }
 
