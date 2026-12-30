@@ -1,0 +1,7 @@
+## Interface: 30300
+## Title: Class Balancing Tooltip
+## Notes: Displays live server-side mod-class-balancing changes in spell, talent, glyph and aura tooltips.
+## Author: mama128
+## Version: 1.0.0
+
+ClassBalancingTooltip.lua
