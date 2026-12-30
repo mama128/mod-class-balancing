@@ -1,6 +1,7 @@
 #include "ClassBalancing.h"
 #include "CreatureData.h"
 #include "DBCStores.h"
+#include "ItemTemplate.h"
 #include "Log.h"
 #include "ObjectMgr.h"
 #include "SharedDefines.h"
@@ -561,7 +562,39 @@ namespace
         if (existing.empty())
             existing = tag;
         else if (existing.find(tag) == std::string::npos)
+        {
+            if (existing.size() > 140)
+            {
+                if (existing.rfind(", ...") == std::string::npos)
+                    existing += ", ...";
+                return;
+            }
             existing += ", " + tag;
+        }
+    }
+
+    std::string GetItemTriggerLabel(uint32 trigger)
+    {
+        switch (trigger)
+        {
+            case ITEM_SPELLTRIGGER_ON_USE:        return "On Use";
+            case ITEM_SPELLTRIGGER_ON_EQUIP:      return "Equip";
+            case ITEM_SPELLTRIGGER_CHANCE_ON_HIT: return "Chance on Hit";
+            default:                              return "Effect";
+        }
+    }
+
+    bool HasTriggeredChildSpell(SpellInfo const* spell)
+    {
+        if (!spell)
+            return false;
+
+        for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+        {
+            if (spell->Effects[i].IsEffect() && spell->Effects[i].TriggerSpell > 0)
+                return true;
+        }
+        return false;
     }
 }
 
@@ -899,6 +932,144 @@ uint32 ClassBalancingMgr::ExportAllConfigs(bool force)
 
         if (WriteIniFile(classDir / "pets_and_summons.ini", cls.folderName + " - Pets, Totems & Summons",
             petSpells, true, force, alreadyExported, &petNotes))
+            ++filesCreated;
+    }
+
+    // 4. Export Item Sets, Trinkets & Weapon/Gear Procs into items/
+    {
+        fs::path itemsDir = root / "items";
+        fs::create_directories(itemsDir);
+
+        std::set<uint32> exportedItemSpells;
+
+        // --- A. Item Set Bonuses (ItemSet.dbc) ---
+        std::set<uint32> setSpellIds;
+        std::map<uint32, std::string> setNotes;
+
+        for (uint32 i = 0; i < sItemSetStore.GetNumRows(); ++i)
+        {
+            ItemSetEntry const* itemSet = sItemSetStore.LookupEntry(i);
+            if (!itemSet)
+                continue;
+
+            std::string setName = (itemSet->name[0] && itemSet->name[0][0] != '\0') ? itemSet->name[0] : ("ItemSet #" + std::to_string(i));
+
+            for (uint8 k = 0; k < MAX_ITEM_SET_SPELLS; ++k)
+            {
+                uint32 sid = itemSet->spells[k];
+                if (!sid)
+                    continue;
+
+                if (sSpellMgr->GetSpellInfo(sid))
+                {
+                    setSpellIds.insert(sid);
+                    std::string tag = "Set: " + setName + " (" + std::to_string(itemSet->items_to_triggerspell[k]) + "pc)";
+                    AppendNote(setNotes, sid, tag);
+                }
+            }
+        }
+
+        std::vector<SpellInfo const*> setSpells;
+        setSpells.reserve(setSpellIds.size());
+        for (uint32 sid : setSpellIds)
+        {
+            if (SpellInfo const* spell = sSpellMgr->GetSpellInfo(sid))
+                setSpells.push_back(spell);
+        }
+
+        if (WriteIniFile(itemsDir / "item_sets.ini", "Items - Set Bonuses (Tier, Dungeon & PvP Sets)",
+            setSpells, true, force, exportedItemSpells, &setNotes))
+            ++filesCreated;
+
+        // --- B. Trinkets & Weapon/Armor Procs (item_template in RAM) ---
+        std::set<uint32> trinketSpellIds;
+        std::map<uint32, std::string> trinketNotes;
+
+        std::set<uint32> gearProcSpellIds;
+        std::map<uint32, std::string> gearProcNotes;
+
+        if (ItemTemplateContainer const* its = sObjectMgr->GetItemTemplateStore())
+        {
+            for (auto const& [itemId, proto] : *its)
+            {
+                if (proto.Quality < ITEM_QUALITY_UNCOMMON)
+                    continue;
+
+                bool isTrinket = (proto.InventoryType == INVTYPE_TRINKET);
+                bool isGear = (proto.Class == ITEM_CLASS_WEAPON || proto.Class == ITEM_CLASS_ARMOR);
+                if (!isTrinket && !isGear)
+                    continue;
+
+                for (uint8 k = 0; k < MAX_ITEM_PROTO_SPELLS; ++k)
+                {
+                    int32 rawSid = proto.Spells[k].SpellId;
+                    if (rawSid <= 0)
+                        continue;
+
+                    uint32 trigger = proto.Spells[k].SpellTrigger;
+                    if (trigger != ITEM_SPELLTRIGGER_ON_USE &&
+                        trigger != ITEM_SPELLTRIGGER_ON_EQUIP &&
+                        trigger != ITEM_SPELLTRIGGER_CHANCE_ON_HIT)
+                        continue;
+
+                    uint32 sid = static_cast<uint32>(rawSid);
+                    SpellInfo const* spell = sSpellMgr->GetSpellInfo(sid);
+                    if (!spell)
+                        continue;
+
+                    bool hasProc = (ClassBalancingMgr::GetSpellProcEntrySafe(spell) != nullptr);
+                    std::string tag = (isTrinket ? "Trinket: " : "Item: ") + proto.Name1 + " (" + GetItemTriggerLabel(trigger) + ")";
+
+                    if (isTrinket)
+                    {
+                        if (hasProc || HasUsefulGameplayEffect(spell) || HasTriggeredChildSpell(spell))
+                        {
+                            trinketSpellIds.insert(sid);
+                            AppendNote(trinketNotes, sid, tag);
+                        }
+                    }
+                    else
+                    {
+                        // Non-trinket gear: keep Chance on Hit, On Use, and Equip spells that actually proc or trigger another spell
+                        bool includeGearSpell =
+                            (trigger == ITEM_SPELLTRIGGER_CHANCE_ON_HIT) ||
+                            (trigger == ITEM_SPELLTRIGGER_ON_USE && (hasProc || HasUsefulGameplayEffect(spell))) ||
+                            (trigger == ITEM_SPELLTRIGGER_ON_EQUIP && (hasProc || HasTriggeredChildSpell(spell)));
+
+                        if (includeGearSpell)
+                        {
+                            gearProcSpellIds.insert(sid);
+                            AppendNote(gearProcNotes, sid, tag);
+                        }
+                    }
+                }
+            }
+        }
+
+        std::vector<SpellInfo const*> trinketSpells;
+        trinketSpells.reserve(trinketSpellIds.size());
+        for (uint32 sid : trinketSpellIds)
+        {
+            if (!exportedItemSpells.count(sid))
+                if (SpellInfo const* spell = sSpellMgr->GetSpellInfo(sid))
+                    trinketSpells.push_back(spell);
+        }
+
+        if (WriteIniFile(itemsDir / "trinkets.ini", "Items - Trinkets (Equip Procs & On-Use Effects)",
+            trinketSpells, true, force, exportedItemSpells, &trinketNotes))
+            ++filesCreated;
+
+        std::vector<SpellInfo const*> gearProcSpells;
+        gearProcSpells.reserve(gearProcSpellIds.size());
+        for (uint32 sid : gearProcSpellIds)
+        {
+            if (!exportedItemSpells.count(sid))
+                if (SpellInfo const* spell = sSpellMgr->GetSpellInfo(sid))
+                    gearProcSpells.push_back(spell);
+        }
+
+        if (WriteIniFile(itemsDir / "weapons_and_gear_procs.ini", "Items - Weapons, Relics & Gear Procs / On-Use",
+            gearProcSpells, true, force, exportedItemSpells, &gearProcNotes))
             ++filesCreated;
     }
 

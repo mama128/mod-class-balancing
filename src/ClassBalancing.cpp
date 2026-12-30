@@ -1053,7 +1053,7 @@ std::vector<std::string> ClassBalancingMgr::InspectSpell(uint32 spellId) const
     if (orig.ManaCostPercentage > 0 || spell->ManaCostPercentage > 0)
         lines.push_back(FormatFieldLine("ManaCostPct", orig.ManaCostPercentage, spell->ManaCostPercentage, "%"));
 
-    if ((orig.ProcChance > 0 && orig.ProcChance <= 100) || (spell->ProcChance > 0 && spell->ProcChance <= 100))
+    if (orig.ProcChance != spell->ProcChance || (spell->ProcChance > 0 && spell->ProcChance <= 100))
         lines.push_back(FormatFieldLine("ProcChance (SpellInfo)", orig.ProcChance, spell->ProcChance, "%"));
 
     if (orig.StackAmount > 1 || spell->StackAmount > 1)
@@ -1243,7 +1243,7 @@ bool ClassBalancingMgr::ApplyOperation(SpellInfo* spellInfo, std::string const& 
         spellInfo->ManaCostPercentage = ComputeMath(spellInfo->ManaCostPercentage, op, operand, false);
     else if (key == "ProcChance")
     {
-        spellInfo->ProcChance = std::min<uint32>(100, ComputeMath(spellInfo->ProcChance, op, operand, false));
+        spellInfo->ProcChance = ComputeMath(spellInfo->ProcChance, op, operand, false);
 
         if (SpellProcEntry const* constProc = GetSpellProcEntrySafe(spellInfo))
         {
@@ -1253,7 +1253,7 @@ bool ClassBalancingMgr::ApplyOperation(SpellInfo* spellInfo, std::string const& 
             if (mutableProc->Chance > 0.0f)
             {
                 double updated = ComputeFloatMath(static_cast<double>(mutableProc->Chance), op, operand, false);
-                mutableProc->Chance = static_cast<float>(std::min(100.0, updated));
+                mutableProc->Chance = static_cast<float>(updated);
             }
             else
             {

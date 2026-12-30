@@ -2,6 +2,25 @@
 
 All notable changes to **`mod-class-balancing`** will be documented in this file.
 
+## \[v1.1.0\] - 2026-12-30
+
+### Added
+
+* **Automatic Item `.ini` Export (`items/` subfolder):**
+  * `items/item_sets.ini` — Tier, dungeon, and PvP set bonuses from `ItemSet.dbc` with `(2pc)` / `(4pc)` tags.
+  * `items/trinkets.ini` — Equip procs, On-Use effects, and Chance-on-Hit spells from trinkets.
+  * `items/weapons_and_gear_procs.ini` — Chance-on-Hit, On-Use, and triggered Equip spells from weapons, relics/librams/idols/totems/sigils, and armor.
+* **Note Truncation & Trigger Helpers in Exporter:** Added `GetItemTriggerLabel`, `HasTriggeredChildSpell`, and note length capping in `AppendNote` to keep multi-item shared spells readable.
+
+### Changed
+
+* **Uncapped `ProcChance`:** Removed the `100%` clamp in `ClassBalancingMgr::ApplyOperation` so `ProcChance` can exceed `100%` (e.g., to test compensating for *Chain Lightning* / *Lightning Overload* divisor penalties), and updated `InspectSpell` to display modified values above `100%`.
+* **Repository Addon Path:** Standardized the bundled client addon folder to `addons/ClassBalancingTooltip/`.
+
+### Fixed
+
+* **Exporter Compilation & Namespace Layout:** Fixed `ItemSetEntry` index usage (`i` instead of `itemSet->id`), included `ItemTemplate.h`, and ensured `AppendNote` / helper functions sit outside `WriteIniFile` with the anonymous namespace properly closed before `ExportAllConfigs`.
+
 ## \[v1.0.0\] - 2026-12-30
 
 ### Added
