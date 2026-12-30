@@ -28,7 +28,8 @@ It also ships with an **optional (but strongly recommended) lightweight Lua clie
 ## ✨ Key Features
 
 * **Automatic Per-Class & Item `.ini` Exporter (`.cb export`):** Generates \~75 neatly organized, commented `.ini` files across all 10 classes (`base_spells.ini`, 3 `<spec>_talents.ini`, `glyphs.ini`, `enchants_and_buffs.ini`, `pets_and_summons.ini`, plus Hunter Ferocity/Tenacity/Cunning pet talent trees) **plus an `items/` subfolder** (`item_sets.ini`, `trinkets.ini`, `weapons_and_gear_procs.ini`), with automatic `[Main-Hand]`, `[Off-Hand]`, `[Ranged]`, and `[Passive]` context tags.
-* **Uncapped `ProcChance` in v1.1.0:** `ProcChance` is no longer clamped to `100%` during RAM patching, allowing you to compensate for core divisor penalties (such as *Chain Lightning*'s `/3` *Lightning Overload* scaling).
+* **Uncapped `ProcChance` (v1.1.0):** `ProcChance` is no longer clamped to `100%` during RAM patching, allowing you to compensate for core divisor penalties (such as *Chain Lightning*'s `/3` *Lightning Overload* scaling).
+* **Automatic Client Cooldown Reset for 0s Cooldowns (v1.1.0):** When a spell's `Cooldown` or `CategoryCooldown` is reduced to `0 ms` (e.g., *Thunderstorm* `CategoryCooldown = -45000` or `*0`), the module automatically resets `SpellHistory` and sends a delayed `SMSG_CLEAR_COOLDOWN` packet to unlock the client action bar button without any MPQ patch.
 * **Math-Based Live Editing (`+`, `-`, `*`, `/`):** Remove the leading `#` on any `[SpellID]` and its fields, apply relative math (e.g., `*1.25`, `-1500`, `+267`), and run `.cb reload` in-game — no server restart required.
 * **RAM-Patched `SpellInfo`, `SpellProcEntry` & `SpellBonusEntry`:** Modifies BasePoints, DoT/HoT tick intervals (`Amplitude`), Cooldowns, Category Cooldowns, Mana/Resource costs, Max Stacks, Proc Chances, Procs Per Minute (`ProcsPerMinute`), Internal Cooldowns (`ProcCooldown` in ms), and Spell Power / Attack Power coefficients.
 * **Player/Bot/Pet-Only Combat Hooks:** Supports `DirectDamageMod`, `DotDamageMod`, `DamageMod`, `HealMod`, `Duration` (ms), and `ExtraCasts` (up to `+20` free extra casts/hits with anti-recursion protection) — even on spells driven by hardcoded C++ scripts.
@@ -39,9 +40,10 @@ It also ships with an **optional (but strongly recommended) lightweight Lua clie
 
 ## 📖 Balancing Wiki & Complete Guide
 
-<details> <summary><strong>1. Exporting & Finding Your <code>.ini</code> Files</strong></summary>
+<details> <summary><strong>1. Exporting & Finding Your <code>.ini</code> Files (Where to Find Proc Spell IDs)</strong></summary>
 
 1. Start `worldserver` and log in with an Administrator account (or use the server console).
+
 2. Run:
 
    ```text
@@ -49,21 +51,35 @@ It also ships with an **optional (but strongly recommended) lightweight Lua clie
    ```
 
    *(Use `.cb export force` later if you want to regenerate and overwrite all files with fresh templates.)*
+
 3. Open your server runtime directory (next to `worldserver.exe` / `worldserver.conf`) and navigate to:
 
    ```text
    configs/modules/class_balancing/
    ```
+
 4. Inside each class folder (e.g., `shaman/`, `warrior/`, `hunter/`), you will find:
+
    * **`base_spells.ini`** — Core class spells (including Death Knight Runeforging) plus recursively linked triggered spells and temporary weapon enchant passives.
    * **`<spec>_talents.ini`** — One file per talent tree (3 per class), plus `ferocity_pet_talents.ini`, `tenacity_pet_talents.ini`, and `cunning_pet_talents.ini` for Hunters.
    * **`glyphs.ini`** — Major & Minor class glyphs.
-   * **`enchants_and_buffs.ini`** — Weapon imbues, Rogue poisons, Warlock stones, triggered attacks (e.g., *Windfury Attack* Main-Hand/Off-Hand), hidden buffs, and class procs.
+   * **`enchants_and_buffs.ini`** — Weapon imbues, Rogue poisons, Warlock stones, triggered attacks (e.g., *Windfury Attack* Main-Hand/Off-Hand, *Lightning Overload* procs), hidden buffs, and class procs.
    * **`pets_and_summons.ini`** — Abilities for pets, demons, ghouls, gargoyles, elementals, totems, spirit wolves, shadowfiends, treants, and tameable Hunter pet families.
+
 5. Inside **`configs/modules/class_balancing/items/`** (new in **v1.1.0**), you will find:
+
    * **`item_sets.ini`** — Tier, dungeon, and PvP set bonuses from `ItemSet.dbc` with `(2pc)` / `(4pc)` tags.
    * **`trinkets.ini`** — Equip procs, On-Use effects, and Chance-on-Hit spells from trinkets.
    * **`weapons_and_gear_procs.ini`** — Chance-on-Hit, On-Use, and triggered Equip effects from weapons, relics/librams/idols/totems/sigils, and armor.
+
+> **💡 Can't find a proc or triggered spell in `base_spells.ini` or `<spec>_talents.ini`?** In WoW 3.3.5a, many proc-triggered versions of base spells (such as *Lightning Overload* repeats or *Windfury Attack*) use separate hidden Spell IDs and are exported into **`enchants_and_buffs.ini`**.
+>
+> **How to find the exact Spell ID of any proc:**
+>
+> 1. Trigger the spell in-game and open your **Combat Log**.
+> 2. **Click the spell name** that dealt the proc damage/healing to open its tooltip.
+> 3. Use a lightweight 3.3.5a tooltip ID addon (such as **idTip** or similar) to read the exact **Spell ID** directly on the tooltip — or look it up on **Wowhead (WotLK)** / another 3.3.5a spell database.
+> 4. Search that Spell ID in `enchants_and_buffs.ini` (or add a `[SpellID]` block manually to any `.ini` file in `class_balancing/`).
 
 > **Tip:** The module recursively scans **all `.ini` files** inside `ClassBalancing.ConfigDir`. You can edit the exported files directly, or create your own dedicated override file (e.g., `configs/modules/class_balancing/my_balance.ini`) — just avoid uncommenting the same `[SpellID]` in two different files at once.
 
@@ -103,8 +119,8 @@ CategoryCooldown   = -1500   # CategoryRecoveryTime in ms (Base: 6000 ms -> 4500
 | :--- | :---: | :--- | :--- |
 | `Effect0.BasePoints` / `Effect1` / `Effect2` | RAM (`SpellInfo`) | `*1.25` / `+100` | Modifies raw effect base points (Damage, Heal, Aura %, Extra Attacks, etc.). |
 | `Effect0.Amplitude` / `Effect1` / `Effect2` | RAM (`SpellInfo`) | `-500` / `*0.75` | Modifies DoT/HoT/periodic tick interval in milliseconds. |
-| `Cooldown` | RAM (`SpellInfo`) | `-2000` / `*0.5` | Modifies `RecoveryTime` in milliseconds. |
-| `CategoryCooldown` | RAM (`SpellInfo`) | `-1500` | Modifies `CategoryRecoveryTime` in milliseconds. |
+| `Cooldown` | RAM (`SpellInfo`) | `-2000` / `*0` | Modifies `RecoveryTime` in milliseconds. Setting to `0` triggers automatic client cooldown reset (`SMSG_CLEAR_COOLDOWN`). |
+| `CategoryCooldown` | RAM (`SpellInfo`) | `-1500` / `*0` | Modifies `CategoryRecoveryTime` in milliseconds. Setting to `0` triggers automatic client cooldown reset (`SMSG_CLEAR_COOLDOWN`). |
 | `ManaCost` | RAM (`SpellInfo`) | `*0.8` | Modifies flat resource cost (Mana/Rage/Energy/Runic Power). |
 | `ManaCostPct` | RAM (`SpellInfo`) | `*0.5` | Modifies base mana percentage cost. |
 | `StackAmount` | RAM (`SpellInfo`) | `+2` | Modifies maximum stack count. |
@@ -147,6 +163,7 @@ In WoW 3.3.5a, some complex abilities are split across **multiple Spell IDs** (t
    ProcChance   = +10          # 20% + 10% = 30% proc chance
    ProcCooldown = *0           # Removes the 3000 ms internal cooldown (0 ms ICD)
    ```
+
 2. In `shaman/enchants_and_buffs.ini`:
 
    ```ini
@@ -154,6 +171,7 @@ In WoW 3.3.5a, some complex abilities are split across **multiple Spell IDs** (t
    DirectDamageMod = +186      # Equivalent to +1000 AP on a 2.60 speed Main-Hand weapon
    ExtraCasts      = +1        # 2 base hits x (1 + 1) = 4 hits per Main-Hand proc
    ```
+
 3. Run `.cb reload` and verify with `.cb inspect 33757` and `.cb inspect 25504`.
 
 </details>
@@ -171,11 +189,23 @@ Duration           = +6000   # +6s DoT Duration (Players/Bots/Pets)
 SPCoeff.Direct     = *1.20   # +20% Direct Spell Power Coefficient
 ```
 
-#### Chain Lightning vs. Lightning Overload (`/3` Divisor Behavior)
+#### Chain Lightning vs. Lightning Overload (`/3` Divisor & Exact Triggered Spell IDs)
 
-* **Lightning Bolt Overload** scales directly from `[30679]` (*Lightning Overload Rank 3*, 33% base chance), so raising `ProcChance` to `100%` yields \~100% repeats.
+* **Lightning Bolt Overload** scales directly from `[30679]` (*Lightning Overload Rank 3*, 33% base chance) in `shaman/elemental_talents.ini`, so raising `ProcChance` to `100%` yields \~100% repeats.
+
 * **Chain Lightning Overload** has an AoE/multi-target penalty in AzerothCore's C++ script (`spell_sha_lightning_overload`) that effectively divides its proc rate by **3** compared to *Lightning Bolt*. As a result, `100%` `ProcChance` on `[30679]` still feels like \~33.3% on *Chain Lightning*.
-* **Uncapped `ProcChance` workaround (v1.1.0):** Try raising `ProcChance` above `100%` (e.g., `+267` on `[30679]` for `300%`) in `shaman/elemental_talents.ini` and test on a training dummy. If AzerothCore's C++ script performs a separate hardcoded roll after reading `ProcChance`, uncapping will not bypass it — in that case, either boost the triggered *Chain Lightning Overload* spell's `DirectDamageMod` in `shaman/enchants_and_buffs.ini` (e.g., `*3.0`) or use `ExtraCasts = +1` (with `DirectDamageMod = *0.75` if you want \~150% total instead of 200%).
+
+* **Uncapped `ProcChance` workaround (v1.1.0):** Raise `ProcChance` above `100%` (e.g., `+267` on `[30679]` for `300%`) in `shaman/elemental_talents.ini` and test on a training dummy.
+
+* **Tuning Overload Repeat Damage (50% -> 75% or 100%):** In AzerothCore, the C++ script for *Lightning Overload* always casts the **Rank 1** triggered Spell ID and dynamically injects 50% of your actual rank's damage. Because of this, you should edit **`DirectDamageMod`** on those two IDs inside **`shaman/enchants_and_buffs.ini`** (instead of `Effect0.BasePoints`):
+
+  ```ini
+  [45284]
+  DirectDamageMod = *1.5   # Lightning Bolt Overload (all ranks: 50% -> 75%, or *2.0 for 100%)
+  
+  [45297]
+  DirectDamageMod = *1.5   # Chain Lightning Overload (all ranks: 50% -> 75%, or *2.0 for 100%)
+  ```
 
 </details>
 
@@ -187,7 +217,7 @@ SPCoeff.Direct     = *1.20   # +20% Direct Spell Power Coefficient
 
 ### ✅ What IS Possible
 
-* Tuning damage, DoTs, heals, HoTs, shields/absorbs, stat buffs, tick intervals, cooldowns, resource costs, max stacks, and aura durations for **all 10 classes, talents, glyphs, weapon enchants, poisons, runeforges, item sets, trinkets, gear procs, pets, totems, and summons**.
+* Tuning damage, DoTs, heals, HoTs, shields/absorbs, stat buffs, tick intervals, cooldowns (including automatic client unlock when set to `0s`), resource costs, max stacks, and aura durations for **all 10 classes, talents, glyphs, weapon enchants, poisons, runeforges, item sets, trinkets, gear procs, pets, totems, and summons**.
 * Tuning **proc chances (`ProcChance` — uncapped in v1.1.0), PPM (`ProcsPerMinute`), and internal cooldowns (`ProcCooldown`)** for any spell backed by `SpellInfo` or AzerothCore's `spell_proc` table.
 * Tuning **Spell Power and Attack Power coefficients** (both direct and DoT/HoT) even on spells that have no explicit row in `spell_bonus_data`.
 * Adding **extra free casts/hits** (`ExtraCasts`) to active or triggered spells with built-in anti-recursion protection.
@@ -201,9 +231,10 @@ SPCoeff.Direct     = *1.20   # +20% Direct Spell Power Coefficient
   * *Chain Lightning Overload (`/3` penalty):* Uncapping `ProcChance` above `100%` can compensate for divisor-based scaling, but cannot override a separate hardcoded C++ roll if AzerothCore executes one independently.
   * *Windfury Weapon AP & 2-hit loop:* AzerothCore reads Windfury's rank AP bonus from `SpellItemEnchantment.dbc` and loops `CastCustomSpell(25504)` twice in C++. Use `DirectDamageMod` / `APCoeff.Direct` for damage and `ExtraCasts` for additional hits.
   * *Hardcoded C++ ICDs:* If a proc's ICD is enforced in C++ via `AddSpellCooldown()` rather than `spell_proc`, `ProcCooldown` shows `0 ms` in `.cb inspect` and cannot override it.
+* **Taking Spells Off the Global Cooldown (Off-GCD):** The 3.3.5a client reads GCD categories (`StartRecoveryCategory` / `StartRecoveryTime`) from its local `Spell.dbc` and blocks casts locally during an active GCD without sending any packet to the server; true off-GCD spells therefore require a client MPQ patch.
 * **Creating New Spells or Changing Core Mechanics:** Cannot invent brand-new spells, change targeting types (single-target to AoE), or alter spell animations/visuals.
 * **Rewriting Native Blizzard Tooltip Text Without MPQ Patches:** The server cannot alter Blizzard's original DBC description text; use the **strongly recommended `ClassBalancingTooltip` addon** for the `[Class Balancing]` block below native tooltips.
-* **Hidden Triggered Spell Tooltips:** The Lua addon matches by exact **Spell ID**, so hidden triggered IDs (such as `[25504]`) only display their block when hovered directly (e.g., combat log links).
+* **Hidden Triggered Spell Tooltips:** The Lua addon matches by exact **Spell ID**, so hidden triggered IDs (such as `[25504]`, `[45284]`, `[45297]`) only display their block when hovered directly (e.g., Combat Log links).
 * **Already-Active Buffs/Passives on Disable:** Disabling the module (`Enable = 0` + `.cb reload`) immediately reverts new casts, while already-active auras persist until re-cast or relogged.
 
 </details>
@@ -264,9 +295,13 @@ While `mod-class-balancing` is **100% plug-and-play server-side** and works even
    cd /path/to/azerothcore-wotlk/modules
    git clone https://github.com/mama128/mod-class-balancing.git mod-class-balancing
    ```
+
 2. Re-run **CMake** and compile `worldserver`.
+
 3. Copy `conf/mod_class_balancing.conf.dist` into your server's `configs/modules/` directory and rename it to `mod_class_balancing.conf`.
+
 4. Start `worldserver` and run `.cb export` in-game (or from the server console) to generate all `.ini` files.
+
 5. Edit any `.ini` file inside `configs/modules/class_balancing/`, remove `#` on `[SpellID]` + desired fields, and run `.cb reload`.
 
 ### 2. Client Addon Installation (Strongly Recommended)
@@ -276,7 +311,9 @@ While `mod-class-balancing` is **100% plug-and-play server-side** and works even
    ```text
    <WoW_3.3.5a>/Interface/AddOns/ClassBalancingTooltip/
    ```
+
 2. Launch WoW, click **AddOns** on the character selection screen, and enable **Class Balancing Tooltip**.
+
 3. Log in and type `/cb` to verify the live sync count.
 
 ---
