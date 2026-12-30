@@ -1,5 +1,6 @@
 #include "ClassBalancing.h"
 #include "Config.h"
+#include "EventProcessor.h"
 #include "Log.h"
 #include "ObjectAccessor.h"
 #include "Opcodes.h"
@@ -7,11 +8,13 @@
 #include "ScriptMgr.h"
 #include "Spell.h"
 #include "SpellAuras.h"
+#include "SpellHistory.h"
 #include "SpellMgr.h"
 #include "Unit.h"
 #include "WorldPacket.h"
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -34,6 +37,32 @@ namespace
         uint32& depth;
         explicit ExtraCastGuard(uint32& d) : depth(d) { ++depth; }
         ~ExtraCastGuard() { --depth; }
+    };
+
+    class ClearClientCooldownEvent : public BasicEvent
+    {
+    public:
+        ClearClientCooldownEvent(ObjectGuid playerGuid, uint32 spellId)
+            : _playerGuid(playerGuid), _spellId(spellId) { }
+
+        bool Execute(uint64 /*e_time*/, uint32 /*p_time*/) override
+        {
+            Player* player = ObjectAccessor::FindPlayer(_playerGuid);
+            if (!player || !player->IsInWorld() || !player->GetSession())
+                return true;
+
+            player->GetSpellHistory()->ResetCooldown(_spellId, true);
+
+            WorldPacket data(SMSG_CLEAR_COOLDOWN, 4 + 8);
+            data << uint32(_spellId);
+            data << player->GetGUID();
+            player->SendDirectMessage(&data);
+            return true;
+        }
+
+    private:
+        ObjectGuid _playerGuid;
+        uint32 _spellId;
     };
 
     // Supports both AzerothCore GetSpellProcEntry(uint32) and GetSpellProcEntry(SpellInfo const*)
@@ -401,6 +430,7 @@ void ClassBalancingMgr::RestoreAll()
     _playerOnlyRules.clear();
     _npcCompensations.clear();
     _touchedSpellIds.clear();
+    _zeroCooldownSpellIds.clear();
     _addonTooltipLines.clear();
 
     for (auto const& [spellId, data] : _originals)
@@ -638,7 +668,19 @@ void ClassBalancingMgr::ProcessSpellBlock(uint32 spellId, std::vector<std::pair<
     }
 
     if (touchedAny)
+    {
         _touchedSpellIds.insert(spellId);
+
+        auto origIt = _originals.find(spellId);
+        if (origIt != _originals.end())
+        {
+            OriginalSpellData const& orig = origIt->second;
+            bool cdZeroed = (orig.RecoveryTime > 0 && constSpell->RecoveryTime == 0) ||
+                            (orig.CategoryRecoveryTime > 0 && constSpell->CategoryRecoveryTime == 0);
+            if (cdZeroed)
+                _zeroCooldownSpellIds.insert(spellId);
+        }
+    }
 
     // Build automatic NPC counter-scaling guard for any RAM-patched Damage/DoT/Heal BasePoints
     if (ramPatchedAny && _protectNPCs)
@@ -1453,6 +1495,21 @@ void ClassBalancingMgr::ApplyExtraCastsHook(Spell* spell, Unit* caster, SpellInf
     }
 }
 
+void ClassBalancingMgr::ApplyCooldownResetHook(Unit* caster, SpellInfo const* spellInfo) const
+{
+    if (!_enabled || s_extraCastDepth > 0 || !caster || !spellInfo)
+        return;
+
+    if (!_zeroCooldownSpellIds.count(spellInfo->Id))
+        return;
+
+    Player* player = caster->ToPlayer();
+    if (!player || !player->GetSession())
+        return;
+
+    player->m_Events.AddEventAtOffset(new ClearClientCooldownEvent(player->GetGUID(), spellInfo->Id), std::chrono::milliseconds(50));
+}
+
 void ClassBalancingMgr::ApplyDurationHook(Aura const* aura, int32& maxDuration) const
 {
     if (!_enabled || !aura || maxDuration <= 0)
@@ -1516,6 +1573,7 @@ public:
     void OnSpellCast(Spell* spell, Unit* caster, SpellInfo const* spellInfo, bool /*skipCheck*/) override
     {
         sClassBalancingMgr->ApplyExtraCastsHook(spell, caster, spellInfo);
+        sClassBalancingMgr->ApplyCooldownResetHook(caster, spellInfo);
     }
 
     void OnCalcMaxDuration(Aura const* aura, int32& maxDuration) override

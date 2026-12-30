@@ -80,6 +80,7 @@ public:
     void ApplyDotDamageHooks(Unit* attacker, uint32& damage, SpellInfo const* spellInfo) const;
     void ApplyHealHooks(Unit* healer, uint32& heal, SpellInfo const* spellInfo) const;
     void ApplyExtraCastsHook(Spell* spell, Unit* caster, SpellInfo const* spellInfo) const;
+    void ApplyCooldownResetHook(Unit* caster, SpellInfo const* spellInfo) const;
     void ApplyDurationHook(Aura const* aura, int32& maxDuration) const;
 
 private:
@@ -114,6 +115,7 @@ private:
     std::unordered_map<uint32, NpcCompensation> _npcCompensations;
 
     std::set<uint32> _touchedSpellIds;
+    std::set<uint32> _zeroCooldownSpellIds;
     std::unordered_map<uint32, std::vector<std::string>> _addonTooltipLines;
     std::set<ObjectGuid> _addonSubscribers;
 };
