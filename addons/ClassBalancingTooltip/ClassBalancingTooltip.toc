@@ -3,5 +3,6 @@
 ## Notes: Displays live server-side mod-class-balancing changes in spell, talent, glyph and aura tooltips.
 ## Author: mama128
 ## Version: 1.1.0
+## SavedVariables: ClassBalancingTooltipDB
 
 ClassBalancingTooltip.lua
