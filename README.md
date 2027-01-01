@@ -334,6 +334,11 @@ While `mod-class-balancing` is **100% plug-and-play server-side** and works even
 
 ## Compatibility & License
 
-* **Core:** AzerothCore WotLK 3.3.5a
-* **Compatible with:** `mod-playerbots`, `mod-global-scaling`, `mod-global-scaling-loot`, and `mod-epic-bosses`
-* **License:** GNU AGPL v3
+- **Core:** AzerothCore WotLK 3.3.5a (build `12340`)
+- **Footprint:** 100% RAM-only — zero core patches, zero SQL writes, zero client DBC/MPQ edits (instant revert to native 3.3.5a via `ClassBalancing.Enable = 0` + `.cb reload`)
+- **Client Addon:** Strongly recommended `ClassBalancingTooltip` (`CHAT_MSG_ADDON`, zero MPQ patches, zero packets sent to Playerbots); 100% functional server-side without the addon
+- **Compatible Modules & Playstyles:**
+  - Full ecosystem synergy (zero hard C++ dependencies): [`mod-global-scaling`](https://github.com/mama128/mod-global-scaling) (automatic `ProtectNPCs = 1` counter-scaling), [`mod-global-scaling-loot`](https://github.com/mama128/mod-global-scaling-loot), [`mod-global-scaling-objectives`](https://github.com/mama128/mod-global-scaling-objectives), and [`mod-epic-bosses`](https://github.com/mama128/mod-epic-bosses)
+  - `mod-playerbots` (combat hooks apply to Players, Playerbots, and Pets/Totems/Guardians), solo play, and group/raid play
+- **License:** [GNU AGPL v3](https://www.gnu.org/licenses/agpl-3.0.en.html)
+
