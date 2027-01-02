@@ -4,7 +4,7 @@
 
 **`mod-class-balancing`** is a 100% plug-and-play, in-memory C++ module for **AzerothCore 3.3.5a (Wrath of the Lich King)** that lets you tune **every class spell, talent, glyph, weapon imbue, poison, runeforge, item set bonus, trinket, gear proc, internal cooldown (ICD), SP/AP coefficient, aura duration, and pet/totem/summon ability** directly from clean `.ini` files — with **live hot-reloading (`.cb reload`), switchable balancing profiles (`.cb profile`), and zero server core, database, or client MPQ modifications**.
 
-It also ships with an **optional (but strongly recommended) lightweight Lua client addon (`addons/ClassBalancingTooltip/`)** that automatically syncs active server-side balancing changes to players in real time via `CHAT_MSG_ADDON` and displays them directly inside spell, talent, glyph, and aura tooltips.
+It also ships with an **optional (but strongly recommended) Lua client addon (`addons/ClassBalancingTooltip/` v1.2.0)** that syncs in real time via `CHAT_MSG_ADDON` (prefix `MCB`, zero packets sent to Playerbots) to display server-side changes directly inside **spell, talent, glyph, aura, and item/trinket tooltips**, and provides a full **6-tab Control Panel (`/cb`, `540 × 560`)** with a 1-click **Profile Switcher**, **10-Class Global Multipliers**, a **Live RAM Spell Editor** (`Use Last Cast Spell` + `Save to Profile`), an in-window **Spell Inspector**, and a searchable **Modified Spells Browser**.
 
 > **Want to scale enemy levels, stats, quest XP, and loot money across Vanilla, TBC, and WotLK (with Overworld promotion & an optional live-tuning UI addon)?** Check out **[mod-global-scaling](https://github.com/mama128/mod-global-scaling)**.
 >
@@ -30,7 +30,9 @@ It also ships with an **optional (but strongly recommended) lightweight Lua clie
 ## ✨ Key Features
 
 * **Automatic Per-Class & Item `.ini` Exporter (`.cb export`):** Generates \~75 neatly organized, commented `.ini` files across all 10 classes (`base_spells.ini`, 3 `<spec>_talents.ini`, `glyphs.ini`, `enchants_and_buffs.ini`, `pets_and_summons.ini`, plus Hunter Ferocity/Tenacity/Cunning pet talent trees) **plus an `items/` subfolder** (`item_sets.ini`, `trinkets.ini`, `weapons_and_gear_procs.ini`), with automatic `[Main-Hand]`, `[Off-Hand]`, `[Ranged]`, and `[Passive]` context tags.
-* **Switchable Balancing Profiles (`.cb profile`, v1.1.0):** Use the exported class/item files as a read-only **catalogue** and store your own presets inside `configs/modules/class_balancing/profiles/` (as single `.ini` files or subfolders). Switch presets live in-game with `.cb profile <name|off|list>` — your profiles are never overwritten by `.cb export force`.
+* **Global Per-Class Multipliers (v1.2.0 — Players/Bots/Pets Only):** Tune `Melee`, `Direct`, `Dot`, and `Heal` multipliers (`ClassBalancing.Class.<Class>.<Stat>`, default `1.0`) across all 10 classes via `.conf` or live in RAM (`.cb class`) on top of individual spell/talent `.ini` edits, with zero CPU overhead when left at `1.0` and zero impact on NPCs.
+* **Zero Alt-Tab Live RAM Spell Editor & Profile Saving (v1.2.0):** Test edits live in-game via `.cb set <spellId> <key> <expr>`, clear unsaved experiments with `.cb resetlive`, or export them cleanly into `profiles/<name>.ini` via `.cb save [name]`.
+* **Switchable Balancing Profiles (`.cb profile`):** Use the exported class/item files as a read-only **catalogue** and store your own presets inside `configs/modules/class_balancing/profiles/` (as single `.ini` files or subfolders). Switch presets live in-game with `.cb profile <name|off|list>` — your profiles are never overwritten by `.cb export force`.
 * **Uncapped `ProcChance` (v1.1.0):** `ProcChance` is no longer clamped to `100%` during RAM patching, allowing you to compensate for core divisor penalties (such as *Chain Lightning*'s `/3` *Lightning Overload* scaling).
 * **Automatic Client Cooldown Reset for 0s Cooldowns (v1.1.0):** When a spell's `Cooldown` or `CategoryCooldown` is reduced to `0 ms` (e.g., *Thunderstorm* `CategoryCooldown = -45000` or `*0`), the module automatically resets `SpellHistory` and sends a delayed `SMSG_CLEAR_COOLDOWN` packet to unlock the client action bar button without any MPQ patch.
 * **Math-Based Live Editing (`+`, `-`, `*`, `/`):** Remove the leading `#` on any `[SpellID]` and its fields, apply relative math (e.g., `*1.25`, `-1500`, `+267`), and run `.cb reload` in-game — no server restart required.
@@ -253,14 +255,18 @@ SPCoeff.Direct     = *1.20   # +20% Direct Spell Power Coefficient
 
 ---
 
-## 🧩 Client Tooltip Addon (`ClassBalancingTooltip`) — Strongly Recommended
+## 🧩 Companion Addon & Control Panel (`ClassBalancingTooltip` v1.2.0) — Strongly Recommended
 
-While `mod-class-balancing` is **100% plug-and-play server-side** and works even if players install nothing, **installing the included `ClassBalancingTooltip` addon is strongly recommended** so players can immediately see what has been buffed or nerfed directly in-game:
+While `mod-class-balancing` is **100% plug-and-play server-side** and works even if players install nothing, **installing the included `ClassBalancingTooltip` addon (`addons/ClassBalancingTooltip/`) is strongly recommended** so players see live changes directly in tooltips and admins can tune classes and spells live in-game with zero MPQ patches:
 
-* **Zero Client Patches / Zero DBC Edits:** Standard WoW 3.3.5a Lua addon placed in `Interface/AddOns/ClassBalancingTooltip/`.
-* **Real-Time Synchronization:** Automatically sends a silent `.cb sync` on login (`PLAYER_ENTERING_WORLD`) and receives live updates over `CHAT_MSG_ADDON` whenever an admin runs `.cb reload`, `.cb profile`, or disables the module — **no `/reload` needed**.
-* **Language-Agnostic:** Uses `GetSpellInfo(spellId)` on the client so talent and spell names work on EN, FR, DE, ES, RU, and other 3.3.5a clients.
-* **Full Coverage:** Hooks Spellbook, Action Bars, Macros, Chat Spell Links (`ItemRefTooltip`), Player & Hunter Pet Talent Frames, Glyphs, and Buffs/Debuffs.
+* **Full Tooltip Coverage (Zero Client Patches, Language-Agnostic):** Hooks Spellbook, Action Bars, Macros, Chat Links (`ItemRefTooltip`), Player & Hunter Pet Talents, Glyphs, Buffs/Debuffs, and **Items/Trinkets (`OnTooltipSetItem`)**.
+* **Spacious 6-Tab Control Panel (`540 × 560` — `/cb`, Draggable Minimap Book Button at `135°`):**
+  * **Overview:** Live module summary, 1-click **Profile Switcher**, live admin switches (`Module`, `Protect NPCs`, `Force Players Only`, `Debug Log`), and quick actions.
+  * **Classes (`/cb classes`):** Color-coded 10-class grid to adjust **Melee / Direct / DoT / Heal** global multipliers live in RAM.
+  * **Spell Editor (`/cb edit`):** Live RAM spell editor with **`Use Last Cast Spell`**, 15-field picker, quick expression pills (`*0.5` to `+1`), `Apply Live in RAM`, `Mark PlayersOnly`, and **`Save to Profile`**.
+  * **Inspector (`/cb inspect`):** In-window `.cb inspect` viewer with `Inspect Last Cast` and `Edit Spell`.
+  * **Modified (`/cb list`):** Paginated, searchable browser of every active modified spell (hover for tooltip, `Shift+Click` to link, click to edit).
+  * **Options (`/cb options`):** Independent spell/item tooltip toggles, Minimap button toggle, and native **Interface → AddOns → Class Balancing** integration.
 
 ---
 
@@ -272,17 +278,28 @@ While `mod-class-balancing` is **100% plug-and-play server-side** and works even
 | :--- | :---: | :---: | :--- |
 | `.cb export [force]` | Administrator | Yes | Generates all per-class and `items/` `.ini` catalogue files in `ClassBalancing.ConfigDir`. Add `force` to overwrite existing catalogue files (never touches `profiles/`). |
 | `.cb reload` | Administrator | Yes | Restores native 3.3.5a values, reloads all `.ini` files (keeping the active profile), and broadcasts updated tooltips to connected addon users. |
+| `.cb toggle` | Administrator | Yes | Toggles `ClassBalancing.Enable` ON or OFF live in RAM (restoring 3.3.5a defaults immediately when disabled). |
+| `.cb opt <protectnpcs\|forceplayersonly\|debuglog> [on\|off]` | Administrator | Yes | Toggles core module switches live in RAM without editing `mod_class_balancing.conf`. |
+| `.cb class <class\|all> <melee\|direct\|dot\|heal\|all\|reset> [mult]` | Administrator | Yes | Sets or resets global per-class multipliers (`0.05`–`10.0`) for Players, Playerbots, and Pets live in RAM. |
+| `.cb set <spellId> <key\|reset> [expr]` | Administrator | Yes | Applies or resets a live RAM spell modification (e.g., `.cb set 49238 DirectDamageMod *1.25`) with instant tooltip broadcast. |
+| `.cb resetlive` | Administrator | Yes | Clears all unsaved live RAM spell overrides and reloads `.ini` files cleanly. |
+| `.cb save [profileName]` | Administrator | Yes | Saves all active live RAM spell edits into `<ConfigDir>/profiles/<profileName>.ini` for reuse via `.cb profile`. |
 | `.cb profile [name\|off\|list]` | Administrator | Yes | Lists available profiles in `<ConfigDir>/profiles/`, switches live to a profile (`.ini` file or folder), or disables the active profile (`off`). |
-| `.cb inspect <SpellID>` | Administrator | Yes | Displays live vs. original `SpellInfo`, `SpellProc` (Chance/PPM/ICD), `spell_bonus_data` coefficients, `PlayersOnly` hooks, and `NPC Guard` ratios. |
-| `.cb sync` | Player | No | Called automatically by `ClassBalancingTooltip` on login to subscribe to live tooltip sync. |
+| `.cb inspect <SpellID>` | Administrator | Yes | Displays live vs. original `SpellInfo`, `SpellProc` (Chance/PPM/ICD), `spell_bonus_data` coefficients, `PlayersOnly` hooks, and `NPC Guard` ratios (and pushes to the addon Inspector). |
+| `.cb sync` | Player | No | Called automatically by `ClassBalancingTooltip` on login to subscribe to live state and tooltip sync. |
 
 ### Client Addon Commands (`/cb`)
 
 | Command | Description |
 | :--- | :--- |
-| `/cb` | Displays the number of synced spells and available commands. |
-| `/cb sync` | Manually requests a fresh tooltip sync from the server. |
+| `/cb` | Opens or closes the **Class Balancing Control Panel** (Overview & Profile Switcher). |
+| `/cb classes` | Opens the **Classes** tab (Global 10-Class Melee/Direct/DoT/Heal multipliers). |
+| `/cb edit` | Opens the **Spell Editor** tab (Live RAM tuning & Save to Profile). |
+| `/cb inspect <spellId>` | Inspects a Spell ID and opens the **Inspector** tab. |
+| `/cb list` | Opens the searchable **Modified Spells Browser** tab. |
+| `/cb sync` | Manually requests a fresh state and tooltip sync from the server. |
 | `/cb toggle` | Toggles the `[Class Balancing]` tooltip block ON or OFF locally. |
+| `/cb minimap` | Toggles the draggable Minimap button ON or OFF. |
 
 ---
 
@@ -296,6 +313,7 @@ While `mod-class-balancing` is **100% plug-and-play server-side** and works even
 | `ClassBalancing.ProtectNPCs` | `1` | Automatically counter-scales RAM-patched `BasePoints` when cast by NPCs so NPCs keep exact 3.3.5a / `mod-global-scaling` values. |
 | `ClassBalancing.ForcePlayersOnly` | `0` | Forces all Damage/DoT/Heal `BasePoints` edits across all `.ini` files to run strictly via Player/Playerbot/Pet hooks. |
 | `ClassBalancing.DebugLog` | `0` | Logs every patched spell field to the `worldserver` console on startup/reload. |
+| `ClassBalancing.Class.<Class>.{Melee\|Direct\|Dot\|Heal}` | `1.0` | Optional global multipliers per class (`Warrior`, `Paladin`, `Hunter`, `Rogue`, `Priest`, `DeathKnight`, `Shaman`, `Mage`, `Warlock`, `Druid`) for Players, Playerbots, and Pets only (zero overhead when all are `1.0`). |
 
 ---
 

@@ -48,3 +48,65 @@ ClassBalancing.ForcePlayersOnly = 0
 #        Default:     0 - (Disabled)
 
 ClassBalancing.DebugLog = 0
+
+# =================================================================================================
+# GLOBAL CLASS-WIDE MULTIPLIERS (PLAYERS, PLAYERBOTS & PLAYER PETS ONLY — NEVER AFFECTS NPCS)
+# =================================================================================================
+# Optional global multipliers per class applied on top of all spell/talent/glyph .ini edits.
+#   Melee  : White melee auto-attacks
+#   Direct : Direct spell / physical ability hits
+#   Dot    : Periodic DoT ticks
+#   Heal   : Direct heals & HoT ticks
+# Can also be tuned live in RAM via '.cb class <class> <melee|direct|dot|heal|all|reset> [mult]'
+# or inside the 'Classes' tab of the ClassBalancingTooltip companion addon (/cb).
+# Default: 1.0 (Disabled / Zero overhead when all classes are 1.0)
+
+ClassBalancing.Class.Warrior.Melee = 1.0
+ClassBalancing.Class.Warrior.Direct = 1.0
+ClassBalancing.Class.Warrior.Dot = 1.0
+ClassBalancing.Class.Warrior.Heal = 1.0
+
+ClassBalancing.Class.Paladin.Melee = 1.0
+ClassBalancing.Class.Paladin.Direct = 1.0
+ClassBalancing.Class.Paladin.Dot = 1.0
+ClassBalancing.Class.Paladin.Heal = 1.0
+
+ClassBalancing.Class.Hunter.Melee = 1.0
+ClassBalancing.Class.Hunter.Direct = 1.0
+ClassBalancing.Class.Hunter.Dot = 1.0
+ClassBalancing.Class.Hunter.Heal = 1.0
+
+ClassBalancing.Class.Rogue.Melee = 1.0
+ClassBalancing.Class.Rogue.Direct = 1.0
+ClassBalancing.Class.Rogue.Dot = 1.0
+ClassBalancing.Class.Rogue.Heal = 1.0
+
+ClassBalancing.Class.Priest.Melee = 1.0
+ClassBalancing.Class.Priest.Direct = 1.0
+ClassBalancing.Class.Priest.Dot = 1.0
+ClassBalancing.Class.Priest.Heal = 1.0
+
+ClassBalancing.Class.DeathKnight.Melee = 1.0
+ClassBalancing.Class.DeathKnight.Direct = 1.0
+ClassBalancing.Class.DeathKnight.Dot = 1.0
+ClassBalancing.Class.DeathKnight.Heal = 1.0
+
+ClassBalancing.Class.Shaman.Melee = 1.0
+ClassBalancing.Class.Shaman.Direct = 1.0
+ClassBalancing.Class.Shaman.Dot = 1.0
+ClassBalancing.Class.Shaman.Heal = 1.0
+
+ClassBalancing.Class.Mage.Melee = 1.0
+ClassBalancing.Class.Mage.Direct = 1.0
+ClassBalancing.Class.Mage.Dot = 1.0
+ClassBalancing.Class.Mage.Heal = 1.0
+
+ClassBalancing.Class.Warlock.Melee = 1.0
+ClassBalancing.Class.Warlock.Direct = 1.0
+ClassBalancing.Class.Warlock.Dot = 1.0
+ClassBalancing.Class.Warlock.Heal = 1.0
+
+ClassBalancing.Class.Druid.Melee = 1.0
+ClassBalancing.Class.Druid.Direct = 1.0
+ClassBalancing.Class.Druid.Dot = 1.0
+ClassBalancing.Class.Druid.Heal = 1.0

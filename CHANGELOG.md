@@ -2,6 +2,32 @@
 
 All notable changes to **`mod-class-balancing`** will be documented in this file.
 
+## \[v1.2.0\] - 2027-01-02 — Global Class Multipliers, Live RAM Spell Editor, Thread-Safety & 6-Tab `ClassBalancingTooltip` Control Panel
+
+### Added
+
+* **Global Per-Class Multipliers (Players, Playerbots & Pets Only — Never NPCs):**
+  * Added 4 independent global multipliers (`Melee`, `Direct`, `Dot`, `Heal`, defaulting to `1.0`) for each of the 10 classes in `mod_class_balancing.conf.dist` (`ClassBalancing.Class.<Class>.<Stat>`) and live in RAM via `.cb class <class|all> <melee|direct|dot|heal|all|reset> [mult]`.
+  * Added `UnitScript::ModifyMeleeDamage` hook (`ApplyMeleeDamageHooks`) for white melee auto-attacks, guarded by a zero-overhead atomic fast-path (`_hasAnyClassMult`) when all classes remain at `1.0`.
+* **Live RAM Spell Editor & Profile Saving (Zero Alt-Tab Balancing):**
+  * `.cb set <spellId> <key|reset> [expr]` — applies or resets spell/proc/coefficient edits live in RAM with instant NPC guard recalculation and addon tooltip broadcast.
+  * `.cb resetlive` — clears all unsaved live RAM spell overrides and reloads base/profile `.ini` files.
+  * `.cb save [profileName]` — exports active live RAM spell edits cleanly to `<ConfigDir>/profiles/<profileName>.ini` on demand.
+  * `.cb toggle` & `.cb opt <protectnpcs|forceplayersonly|debuglog> [on|off|toggle]` — live RAM toggles for core module switches without editing `mod_class_balancing.conf`.
+* **Overhauled 6-Tab `ClassBalancingTooltip` v1.2.0 (`540 × 560` — Zero Contractions, Zero Overflow):**
+  * **Item & Trinket Tooltip Support (`OnTooltipSetItem`):** Displays `[Class Balancing]` blocks directly on modified trinkets, weapons, and gear items alongside Spellbook, Action Bars, Macros, Chat Links, Talents, Glyphs, and Auras.
+  * **`Overview` (`/cb`):** Live module status card (Active Profile, Synced Spells, Patched Fields, Unsaved Live Edits, Last Cast Spell), 1-click **Profile Switcher**, live admin switches (`Module`, `Protect NPCs`, `Force Players Only`, `Debug Log`), and quick actions.
+  * **`Classes` (`/cb classes`):** Color-coded 10-class table for live `Melee / Direct / DoT / Heal` multiplier tuning with per-class and global `Reset` buttons.
+  * **`Spell Editor` (`/cb edit`):** Live RAM editor with **`Use Last Cast Spell`** (auto-captured via `UNIT_SPELLCAST_SENT`), 15-field selector grid, quick expression pills (`*0.5` to `+1`), `Apply Live in RAM`, `Mark PlayersOnly`, `Reset Spell`, and **`Save to Profile`**.
+  * **`Inspector` (`/cb inspect <spellId>`):** Live in-window viewer for `.cb inspect` output (`INSP|` protocol) with `Inspect Last Cast` and `Edit Spell` shortcuts.
+  * **`Modified` (`/cb list`):** Paginated, searchable browser of all currently modified spells (hover for full tooltip, `Shift+Click` to link in chat, click to open in Editor).
+  * **`Options` (`/cb options`) & Draggable Minimap Button (`135°`):** Independent toggles for spell/item tooltips, Minimap button (Left-Click = panel, Right-Click = `.cb reload`), and synchronized `Interface → AddOns → Class Balancing` panel.
+
+### Fixed & Improved
+
+* **Thread-Safety (`std::shared_mutex`):** Guarded all live config, rule, compensation, and subscriber maps with reader/writer locking while keeping network packet sends and filesystem scans strictly outside locks.
+* **Portable SFINAE Playerbot Detection (`IsBotSessionSafe`) & Logout Cleanup:** Detects `IsHeadless()` / `IsBot()` across all AzerothCore / `mod-playerbots` forks and unregisters disconnected addon subscribers cleanly in `ClassBalancingPlayerScript::OnPlayerLogout`.
+
 ## \[v1.1.0\] - 2026-12-30
 
 ### Added

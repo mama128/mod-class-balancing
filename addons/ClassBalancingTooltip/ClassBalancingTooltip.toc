@@ -1,8 +1,8 @@
 ## Interface: 30300
 ## Title: Class Balancing Tooltip
-## Notes: Displays live server-side mod-class-balancing changes in spell, talent, glyph and aura tooltips.
+## Notes: Companion UI & live tooltip addon for mod-class-balancing v1.2.0: Spell/Talent/Glyph/Aura/Item tooltips, Profile Switcher, Global Class Multipliers, Live RAM Spell Editor, Spell Inspector, and Modified Spells Browser.
 ## Author: mama128
-## Version: 1.1.0
+## Version: 1.2.0
 ## SavedVariables: ClassBalancingTooltipDB
 
 ClassBalancingTooltip.lua
